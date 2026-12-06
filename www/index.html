@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Söz Avcısı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sıcak, oyunbaz ama kitap kokan; bir sahaf dükkânında oynanan bilgi yarışması
+   IDEA: deri ciltli bir kütüphane rafı — her doğru cevap rafa yeni bir yazar cildi ekler
+   PICTURE: yazar kartlarıyla dolan resimli kitap rafı, telefon gövdesi içinde
+   COLOUR and TYPE: bordo deri, beyaz kâğıt, varak altın; DM Serif Display + Nunito
+   LAYOUT: ortada telefon, yanında kısa tasarım notları; 860px altında alt alta */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f4,#140c0f);--ink:light-dark(#22161a,#f3e9ea);--mut:light-dark(#76666b,#b9a7ad);--ox:light-dark(#6e1630,#3d0d1c);--ox2:light-dark(#8d2443,#5a1529);--paper:light-dark(#ffffff,#1f1418);--card:light-dark(#f5efeb,#2c1d23);--line:light-dark(#e7dcd6,#3e2a31);--gold:#e9b23a;--ok:#23946a;--bad:#d0433f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ox);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* uygulama sürümü: tam ekran, güvenli alan boşlukları */
+.notes{display:none!important}
+.stage{display:block!important;padding:0!important;min-height:100svh}
+.phone{max-width:640px;margin:0 auto;border-radius:0!important;height:100svh!important;box-shadow:none!important}
+.top{padding-top:calc(16px + env(safe-area-inset-top))!important}
+.nav{padding-bottom:env(safe-area-inset-bottom)}
+.toast{top:calc(70px + env(safe-area-inset-top))}
+.sheet{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+</style>
+</head>
+<body>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,440px);gap:clamp(24px,5vw,72px);justify-content:center;align-items:center;padding:clamp(16px,3vw,40px) max(4vw,12px);min-height:100svh;background:radial-gradient(120% 80% at 20% 0%,var(--ox2),var(--ox) 60%)}
+.phone{background:var(--paper);border-radius:38px;height:min(780px,calc(100svh - 32px));display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 0 10px #1a0a10,0 30px 60px rgba(0,0,0,.45);position:relative}
+.top{display:flex;align-items:center;gap:8px;padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+.rk{flex:1}.rk b{display:block;font-size:15px}.rk small{color:var(--mut);font-size:13px}
+.pill{display:flex;align-items:center;gap:5px;background:var(--card);border-radius:99px;padding:6px 11px;font-weight:800;font-size:15px;white-space:nowrap}
+.pill svg{width:16px;height:16px}
+.xp{height:6px;background:var(--card);border-radius:9px;margin-top:5px;overflow:hidden}.xp i{display:block;height:100%;background:var(--gold);border-radius:9px;transition:width .6s}
+.view{flex:1;overflow-y:auto;padding:16px;display:none}.view.on{display:block}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.nav button{padding:10px 4px 14px;font-size:13px;font-weight:800;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:56px}
+.nav button svg{width:22px;height:22px}.nav button.on{color:var(--ox2)}
+:root[data-theme=dark] .nav button.on{color:var(--gold)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nav button.on{color:var(--gold)}}
+.toast{position:absolute;left:50%;top:70px;transform:translate(-50%,-20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:14px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:9;width:max-content;max-width:88%;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,440px);align-items:start}}
+@media(max-width:480px){.stage{padding:0}.phone{border-radius:0;height:100svh;box-shadow:none}}
+</style>
+
+<main class="stage">
+<div class="phone" id="phone">
+  <header class="top">
+    <div class="rk"><b id="rank">Çırak Okur</b><small id="xptxt">0 / 300 XP</small><div class="xp"><i id="xpbar" style="width:0"></i></div></div>
+    <div class="pill" title="Seri gün"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#e8742a"/></svg><span id="streak">0</span></div>
+    <div class="pill" title="Mürekkep"><svg viewBox="0 0 24 24"><path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z" fill="#3b4fd8"/><circle cx="9.5" cy="15" r="2" fill="#fff" opacity=".6"/></svg><span id="coins">0</span></div>
+  </header>
+
+<style>
+.hero{background:var(--ox);border-radius:22px;padding:16px 14px 10px;color:#fff;position:relative}
+.hero h2{font-size:30px}.hero p{margin:4px 0 8px;font-size:14px;opacity:.85}
+.shelf{width:100%;height:auto;display:block}
+.play{display:block;width:100%;margin:14px 0;background:var(--gold);color:#2a1606;font-weight:900;font-size:20px;border-radius:18px;padding:16px;box-shadow:0 5px 0 #b17f17;transition:transform .1s}
+.play:active{transform:translateY(4px);box-shadow:0 1px 0 #b17f17}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border-radius:18px;padding:14px;text-align:left;display:block;width:100%}
+.tile b{display:block;font-size:15px}.tile small{color:var(--mut);font-size:13px;display:block}
+.tile.ready{background:var(--gold);color:#2a1606}.tile.ready small{color:#5a3a0c}
+.bar{height:8px;background:var(--line);border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.note{font-size:13px;color:var(--mut);text-align:center;margin:12px 0 0}
+</style>
+  <section class="view on" id="v-home">
+    <div class="hero">
+      <h2>Söz Avcısı</h2>
+      <p id="shelftxt">Doğru bildiğin her söz, yazarını rafına ekler.</p>
+      <svg class="shelf" id="shelf" viewBox="0 0 330 168" role="img" aria-label="Yazar koleksiyonu rafı"></svg>
+    </div>
+    <button class="play" id="go">Oyna · 10 soru</button>
+    <div class="row">
+      <button class="tile" id="chest"><b>Günlük sandık</b><small id="chesttxt">Hazır</small></button>
+      <div class="tile"><b>Günlük görev</b><small id="questtxt">15 doğru cevap</small><div class="bar"><i id="questbar" style="width:0"></i></div></div>
+    </div>
+    <p class="note" id="besttxt">En yüksek skor: 0</p>
+  </section>
+
+<style>
+.hud{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px}
+.lives{display:flex;gap:4px}.lives i{width:12px;height:12px;border-radius:50%;background:var(--bad)}.lives i.off{background:var(--line)}
+.timer{height:8px;background:var(--card);border-radius:9px;margin:10px 0 14px;overflow:hidden}.timer i{display:block;height:100%;background:var(--ox2);transition:width .1s linear}
+.timer.low i{background:var(--bad)}
+.kind{font-size:13px;font-weight:800;color:var(--ox2);margin:0 0 6px}
+.quote{background:var(--card);border-radius:20px;padding:20px 18px;position:relative;min-height:130px}
+.quote p{font-family:"DM Serif Display",Georgia,serif;font-size:22px;line-height:1.25;margin:0}
+.quote .by{font-family:Nunito,sans-serif;font-size:14px;font-weight:800;color:var(--mut);margin-top:10px;min-height:20px}
+.blank{display:inline-block;min-width:70px;border-bottom:3px solid var(--gold);color:var(--gold)}
+.combo{position:absolute;top:-10px;right:12px;background:var(--gold);color:#2a1606;font-weight:900;font-size:13px;padding:3px 10px;border-radius:99px}
+.opts{display:grid;gap:8px;margin-top:14px}
+.opt{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;font-weight:800;min-height:50px;transition:.15s}
+.opt:hover:not(:disabled){border-color:var(--ox2)}
+.opt.ok{background:var(--ok);border-color:var(--ok);color:#fff;animation:pop .35s}
+.opt.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.opt.gone{visibility:hidden}
+@keyframes pop{50%{transform:scale(1.04)}}
+.jokers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.jk{background:var(--card);border-radius:14px;padding:8px 4px;font-weight:800;font-size:13px;min-height:48px;line-height:1.2}
+.jk small{display:block;color:var(--mut);font-weight:700}
+.jk:disabled{opacity:.4;cursor:default}
+.fly{position:absolute;right:18px;bottom:14px;font-weight:900;color:var(--ok);font-size:20px;animation:up .9s forwards}
+@keyframes up{to{transform:translateY(-30px);opacity:0}}
+</style>
+  <section class="view" id="v-play">
+    <div class="hud"><span id="qn">Soru 1/10</span><span id="score">0 puan</span><span class="lives" id="lives"></span></div>
+    <div class="timer" id="timer"><i id="tbar"></i></div>
+    <p class="kind" id="kind"></p>
+    <div class="quote" id="quote"><p id="qtext"></p><div class="by" id="qby"></div></div>
+    <div class="opts" id="opts"></div>
+    <div class="jokers">
+      <button class="jk" id="j50">Yarı yarıya<small>30 mürekkep</small></button>
+      <button class="jk" id="jtime">+5 saniye<small>20 mürekkep</small></button>
+      <button class="jk" id="jpass">Pas geç<small>40 mürekkep</small></button>
+    </div>
+  </section>
+
+<style>
+.res{text-align:center;padding-top:10px}
+.stars{display:flex;justify-content:center;gap:6px;margin:10px 0}
+.stars svg{width:52px;height:52px}
+.res h2{font-size:34px}
+.gain{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.gain div{background:var(--card);border-radius:16px;padding:10px 4px}.gain b{display:block;font-size:22px}.gain small{color:var(--mut);font-size:13px}
+.newc{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+.chip{background:var(--ox);color:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:800;animation:pop .5s}
+.ghost{display:block;width:100%;padding:12px;font-weight:800;color:var(--mut);min-height:44px}
+</style>
+  <section class="view" id="v-res">
+    <div class="res">
+      <div class="stars" id="stars"></div>
+      <h2 id="restitle">Güzel tur!</h2>
+      <p id="ressub" style="color:var(--mut);margin:6px 0 0"></p>
+      <div class="gain"><div><b id="rscore">0</b><small>puan</small></div><div><b id="rcoin">0</b><small>mürekkep</small></div><div><b id="rxp">0</b><small>XP</small></div></div>
+      <div id="rnew"></div>
+      <button class="play" id="again">Tekrar oyna</button>
+      <button class="ghost" id="home">Ana sayfaya dön</button>
+    </div>
+  </section>
+
+<style>
+.vh{font-size:26px;margin-bottom:4px}.vs{color:var(--mut);font-size:14px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.ac{background:var(--card);border-radius:18px;padding:14px 8px 12px;text-align:center;min-height:150px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.seal{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:"DM Serif Display",serif;font-size:22px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 3px 0 rgba(0,0,0,.2)}
+.ac b{font-size:14px;line-height:1.2}.ac small{color:var(--mut);font-size:13px}
+.ac.lock .seal{background:var(--line)!important;color:var(--mut)}.ac.lock b{color:var(--mut)}
+.al{display:grid;gap:8px}
+.ai{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px}
+.ai .md{width:40px;height:40px;border-radius:50%;flex:none;background:var(--line);display:grid;place-items:center}
+.ai.got .md{background:var(--gold)}
+.ai div{flex:1}.ai b{display:block;font-size:15px}.ai small{color:var(--mut);font-size:13px}
+.ai span{font-weight:800;font-size:13px;white-space:nowrap}
+</style>
+  <section class="view" id="v-coll">
+    <h2 class="vh">Yazar kartları</h2>
+    <p class="vs" id="colltxt">Bir yazarın sözünü ilk kez bildiğinde kartı açılır.</p>
+    <div class="grid" id="grid"></div>
+  </section>
+  <section class="view" id="v-ach">
+    <h2 class="vh">Başarımlar</h2>
+    <p class="vs">Her başarım tek seferlik mürekkep ödülü verir.</p>
+    <div class="al" id="achlist"></div>
+  </section>
+
+  <nav class="nav">
+    <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v16H4zM9 6h4v14H9zM14.5 5.5l3.8-1 3.7 14.5-3.8 1z"/></svg>Oyna</button>
+    <button data-v="coll"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="8" height="11" rx="2"/><rect x="13" y="4" width="8" height="11" rx="2" opacity=".6"/><rect x="3" y="17" width="18" height="3" rx="1.5"/></svg>Koleksiyon</button>
+    <button data-v="ach"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="9" r="6"/><path d="M8 14l-2 8 6-3 6 3-2-8z"/></svg>Başarımlar</button>
+  </nav>
+
+<style>
+.modal{position:absolute;inset:0;background:rgba(20,8,12,.6);display:none;align-items:flex-end;z-index:8}
+.modal.on{display:flex}
+.sheet{background:var(--paper);width:100%;border-radius:26px 26px 0 0;padding:22px 18px 18px;max-height:85%;overflow-y:auto;animation:rise .3s}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+.sheet h3{font-size:26px;margin:8px 0 2px}
+.sheet blockquote{margin:10px 0;padding:12px 14px;background:var(--card);border-radius:14px;font-family:"DM Serif Display",serif;font-size:18px;line-height:1.3}
+.sheet .lockq{font-family:Nunito,sans-serif;font-size:14px;color:var(--mut)}
+</style>
+  <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<style>
+.notes{color:#fff}
+.notes h1{font-size:clamp(34px,4vw,48px)}
+.notes>p{opacity:.85;margin:10px 0 22px;max-width:60ch}
+.notes dl{margin:0;display:grid;gap:14px}
+.notes dt{font-weight:900;color:var(--gold);font-size:15px}
+.notes dd{margin:2px 0 0;opacity:.9;font-size:15px}
+.notes small{display:block;margin-top:22px;opacity:.65;font-size:13px}
+@media(max-width:860px){.notes{padding:8px 4px 40px}}
+@media(max-width:480px){.notes{padding:28px 18px 40px}}
+</style>
+<aside class="notes">
+  <h1>Söz Avcısı: tasarım özeti</h1>
+  <p>Yazarlar ve özlü sözler üzerine kısa turlardan oluşan bir mobil bilgi oyunu. Bir tur yaklaşık iki dakika sürer, her tur oyuncuya hem ödül hem de bir sonraki tur için sebep bırakır.</p>
+  <dl>
+    <dt>Oyun döngüsü</dt><dd>10 soruluk tur, soru başına 15 saniye, 3 hata hakkı. İki soru tipi karışık gelir: “Bu söz kimin?” ve “Eksik kelimeyi bul”.</dd>
+    <dt>Ödüller</dt><dd>Puan; harcanabilir para birimi olarak mürekkep; rütbeye taşıyan XP; tur sonunda 1–3 yıldız. Üst üste doğrularda ×2 ve ×3 kombo çarpanı devreye girer.</dd>
+    <dt>Koleksiyon</dt><dd>Bir yazarın sözünü ilk kez bilince o yazarın kartı açılır ve söz deftere yazılır. Ana sayfadaki raf, açılan her kartla renklenir.</dd>
+    <dt>Oyunda tutan şeyler</dt><dd>Günlük sandık, gün serisi, günlük görev (15 doğru), Çırak Okur’dan Bilge’ye beş rütbe ve tek seferlik ödül veren başarımlar.</dd>
+    <dt>Jokerler</dt><dd>Yarı yarıya, +5 saniye ve pas geç. Mürekkeple alınır; böylece kazanılan ödülün oyun içinde bir karşılığı olur.</dd>
+  </dl>
+  <small>İlerleme bu tarayıcıda saklanır. Sözler kamuya mal olmuş eserlerden, kısa alıntı olarak seçildi.</small>
+</aside>
+</main>
+
+<script>
+{
+const A=[
+["dos","Dostoyevski","Rus romancı, 19. yy","#7b2d26"],["tol","Tolstoy","Rus romancı, 19. yy","#365a3c"],["sha","Shakespeare","İngiliz oyun yazarı, 16. yy","#2f3f7a"],
+["des","Descartes","Fransız filozof, 17. yy","#5b4a8a"],["sok","Sokrates","Antik Yunan filozofu","#8a6a2a"],["yun","Yunus Emre","Anadolu şairi, 13. yy","#1f6f73"],
+["ata","Atatürk","Cumhuriyet’in kurucusu","#b02a37"],["ziy","Ziya Paşa","Osmanlı şairi, 19. yy","#6a3f22"],["aki","Mehmet Âkif","Türk şairi, 20. yy","#9c2f50"],
+["add","J. Addison","İngiliz deneme yazarı, 18. yy","#4a6b8c"],["cic","Cicero","Romalı hatip","#7a5c1e"],["ein","Einstein","Fizikçi, 20. yy","#3d5c5c"],
+["hug","Victor Hugo","Fransız romancı, 19. yy","#2c4d6e"],["goe","Goethe","Alman şair, 18. yy","#5e6b2a"],["sen","Seneca","Romalı filozof","#83432c"],
+["kon","Konfüçyüs","Çinli düşünür","#a3402a"],["fik","Tevfik Fikret","Türk şairi, 19. yy","#2f5f86"],["cer","Cervantes","İspanyol romancı, 17. yy","#8c3a5a"],
+["ari","Aristoteles","Antik Yunan filozofu","#5c5a2e"],["her","Herakleitos","Antik Yunan filozofu","#2a6b55"],["kaf","Kafka","Çek yazar, 20. yy","#43434f"],
+["hac","Hacı Bektaş-ı Velî","Anadolu düşünürü, 13. yy","#6e4b8a"]
+].map(([id,name,era,col])=>({id,name,era,col}));
+const Q=[
+["dos","Güzellik dünyayı {kurtaracak}.",["yıkacak","büyüleyecek","unutacak"]],
+["tol","Bütün mutlu aileler birbirine {benzer}; her mutsuz ailenin kendine özgü bir mutsuzluğu vardır.",["kızar","güler","küser"]],
+["sha","Olmak ya da olmamak, işte bütün {mesele} bu.",["sır","şarkı","hikâye"]],
+["des","Düşünüyorum, öyleyse {varım}.",["yorgunum","haklıyım","yalnızım"]],
+["sok","Bildiğim tek şey, hiçbir şey {bilmediğimdir}.",["istemediğimdir","kaybetmediğimdir","unutmadığımdır"]],
+["yun","Yaratılanı severiz Yaratandan {ötürü}.",["uzakta","habersiz","korkarak"]],
+["yun","İlim ilim bilmektir, ilim kendin {bilmektir}.",["sevmektir","aşmaktır","saklamaktır"]],
+["yun","Söz ola kese {savaşı}, söz ola kestire başı.",["yolu","dostu","ekmeği"]],
+["ata","Hayatta en hakiki {mürşit} ilimdir.",["hazine","silah","dost"]],
+["ata","Yurtta sulh, {cihanda} sulh.",["evde","kalpte","yolda"]],
+["ziy","Âyinesi iştir kişinin, {lâfa} bakılmaz.",["yaşa","mala","şana"]],
+["aki","Zulmü alkışlayamam, {zâlimi} asla sevemem.",["yalanı","dostu","kini"]],
+["add","Okumak zihin için neyse, {egzersiz} de beden için odur.",["uyku","yemek","dinlenmek"]],
+["cic","Kitapsız bir oda, {ruhsuz} bir beden gibidir.",["kalpsiz","gölgesiz","sessiz"]],
+["ein","Hayal gücü {bilgiden} daha önemlidir.",["paradan","zamandan","şanstan"]],
+["hug","Hiçbir ordu, zamanı gelmiş bir {fikri} durduramaz.",["rüzgârı","nehri","şarkıyı"]],
+["goe","Işık, daha çok {ışık}!",["umut","zaman","hayat"]],
+["sen","Yaşamayı öğrenmek bütün bir {ömür} alır.",["yaz","gece","kış"]],
+["kon","Bildiğini bilmek, bilmediğini bilmek; işte gerçek {bilgi} budur.",["cesaret","mutluluk","servet"]],
+["fik","Hak bellediğin yolda yürü, {yalnız} da olsan.",["yorgun","yaralı","yaşlı"]],
+["dos","İnsan her şeye {alışan} bir yaratıktır.",["kızan","gülen","inanan"]],
+["cer","Kalem, ruhun {dilidir}.",["aynasıdır","kılıcıdır","gölgesidir"]],
+["ari","İnsan, doğası gereği {toplumsal} bir varlıktır.",["yalnız","bencil","meraklı"]],
+["sha","Bütün dünya bir {sahnedir}.",["rüyadır","çarşıdır","kitaptır"]],
+["tol","Herkes dünyayı değiştirmeyi düşünür, ama kimse {kendini} değiştirmeyi düşünmez.",["evini","fikrini","yolunu"]],
+["her","Aynı {nehirde} iki kez yıkanılmaz.",["denizde","gölde","havuzda"]],
+["kaf","Kitap, içimizdeki donmuş denizi kıran bir {balta} olmalıdır.",["gemi","güneş","çekiç"]],
+["hac","Eline, beline, {diline} sahip ol.",["evine","gönlüne","yoluna"]]
+].map(([a,t,d],id)=>({id,a,t,d,w:t.match(/\{(.+?)\}/)[1]}));
+const AM=Object.fromEntries(A.map(a=>[a.id,a]));
+const RANKS=[[0,"Çırak Okur"],[300,"Kitap Kurdu"],[800,"Sahaf"],[1600,"Kütüphaneci"],[3000,"Bilge"]];
+const ACH=[
+["ilk","İlk sayfa","İlk turunu bitir",20],["kombo5","Seri okur","Bir turda 5’li kombo yap",30],["puan200","Yüksek skor","Tek turda 200 puan topla",50],
+["kusur","Kusursuz tur","10 sorunun 10’unu bil",60],["kart10","Raf dolmaya başladı","10 yazar kartı aç",50],["seri3","Üç gün üst üste","3 günlük seri yap",40],
+["seri7","Haftalık okur","7 günlük seri yap",100],["tum","Tam kütüphane","Bütün yazar kartlarını aç",150]
+].map(([id,n,d,r])=>({id,n,d,r}));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>fmt(new Date());
+const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return fmt(d)};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const KEY="sozavcisi.v1";
+let S={coins:60,xp:0,cards:{},quotes:{},ach:{},streak:0,last:"",chest:"",qd:"",qc:0,qdone:false,best:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+if(S.last&&S.last!==today()&&S.last!==yesterday())S.streak=0;
+if(S.qd!==today()){S.qd=today();S.qc=0;S.qdone=false}
+
+let tt;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2200)}
+const rankOf=xp=>{let i=0;RANKS.forEach((r,k)=>{if(xp>=r[0])i=k});return i};
+
+function top(){
+  const i=rankOf(S.xp),cur=RANKS[i][0],nx=RANKS[i+1];
+  $("#rank").textContent=RANKS[i][1];
+  $("#xptxt").textContent=nx?`${S.xp} / ${nx[0]} XP`:`${S.xp} XP · en üst rütbe`;
+  $("#xpbar").style.width=nx?((S.xp-cur)/(nx[0]-cur)*100)+"%":"100%";
+  $("#coins").textContent=S.coins;$("#streak").textContent=S.streak;
+}
+function shelf(){
+  const n=Object.keys(S.cards).length;let h="";
+  A.forEach((a,k)=>{const row=k<11?0:1,c=k%11,x=8+c*29.4,base=row?156:76,ht=50+((k*37)%20),on=S.cards[a.id];
+    h+=`<rect x="${x}" y="${base-ht}" width="25" height="${ht}" rx="3" fill="${on?a.col:"rgba(255,255,255,.12)"}"/>`;
+    if(on)h+=`<rect x="${x+4}" y="${base-ht+8}" width="17" height="3" fill="#e9b23a"/><rect x="${x+4}" y="${base-14}" width="17" height="3" fill="#e9b23a"/><rect x="${x}" y="${base-ht}" width="4" height="${ht}" fill="rgba(255,255,255,.18)"/>`;});
+  h+=`<rect x="0" y="76" width="330" height="7" rx="2" fill="#2a0a14"/><rect x="0" y="156" width="330" height="7" rx="2" fill="#2a0a14"/>`;
+  $("#shelf").innerHTML=h;
+  $("#shelftxt").textContent=n?`Rafında ${n} / ${A.length} yazar var. Doğru bildiğin her yeni söz bir cilt ekler.`:"Doğru bildiğin her söz, yazarını rafına ekler.";
+}
+function home(){
+  top();shelf();
+  const ready=S.chest!==today();
+  $("#chest").classList.toggle("ready",ready);
+  $("#chesttxt").textContent=ready?"Açmaya hazır":"Yarın yeniden dolacak";
+  $("#questtxt").textContent=S.qdone?"Tamamlandı, +50 alındı":`${Math.min(S.qc,15)} / 15 doğru · ödül 50`;
+  $("#questbar").style.width=Math.min(S.qc/15*100,100)+"%";
+  $("#besttxt").textContent=`En yüksek skor: ${S.best}`;
+}
+function show(v){
+  document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v||(v!=="coll"&&v!=="ach"&&b.dataset.v==="home")));
+  if(v==="home")home();if(v==="coll")coll();if(v==="ach")achs();
+}
+function modal(html){$("#sheet").innerHTML=html+`<button class="play" id="mclose">Tamam</button>`;$("#modal").classList.add("on");$("#mclose").onclick=()=>$("#modal").classList.remove("on")}
+$("#modal").onclick=e=>{if(e.target.id==="modal")$("#modal").classList.remove("on")};
+
+function grant(ctx){
+  const n=Object.keys(S.cards).length,got=[];
+  const cond={ilk:ctx.done,kombo5:ctx.maxc>=5,puan200:ctx.score>=200,kusur:ctx.right===10,kart10:n>=10,seri3:S.streak>=3,seri7:S.streak>=7,tum:n>=A.length};
+  ACH.forEach(a=>{if(!S.ach[a.id]&&cond[a.id]){S.ach[a.id]=1;S.coins+=a.r;got.push(a)}});
+  return got;
+}
+
+/* oyun */
+let G=null;
+function start(){
+  if($("#modal").classList.contains("on"))$("#modal").classList.remove("on");
+  if(S.last!==today()){S.streak=S.last===yesterday()?S.streak+1:1;S.last=today();const g=grant({});save();if(g.length)toast(`Başarım: ${g[0].n} (+${g[0].r})`)}
+  G={i:0,score:0,combo:0,maxc:0,miss:0,right:0,qs:shuffle(Q).slice(0,10),fresh:[],timer:null};
+  show("play");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("on"));next();
+}
+function lives(){$("#lives").innerHTML=[0,1,2].map(k=>`<i class="${k<3-G.miss?"":"off"}"></i>`).join("")}
+function next(){
+  if(G.i>=G.qs.length||G.miss>=3)return end();
+  const q=G.qs[G.i];G.q=q;G.lock=false;G.used50=false;
+  G.mode=Math.random()<.5?"who":"fill";
+  if(G.mode==="who"){G.ans=AM[q.a].name;G.opts=shuffle([G.ans,...shuffle(A.filter(a=>a.id!==q.a)).slice(0,3).map(a=>a.name)])}
+  else{G.ans=q.w;G.opts=shuffle([q.w,...q.d])}
+  $("#qn").textContent=`Soru ${G.i+1}/10`;$("#score").textContent=`${G.score} puan`;lives();
+  $("#kind").textContent=G.mode==="who"?"Bu söz kimin?":"Eksik kelimeyi bul";
+  const txt=esc(q.t).replace(/\{.+?\}/,G.mode==="who"?esc(q.w):'<span class="blank">?</span>');
+  $("#qtext").innerHTML=`“${txt}”`;
+  $("#qby").textContent=G.mode==="fill"?`— ${AM[q.a].name}`:"";
+  const c=$("#quote .combo");if(c)c.remove();
+  if(G.combo>=3)$("#quote").insertAdjacentHTML("beforeend",`<span class="combo">Kombo ×${G.combo>=5?3:2}</span>`);
+  $("#opts").innerHTML=G.opts.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o)}</button>`).join("");
+  document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>answer(+b.dataset.k));
+  G.left=15;jokers();clearInterval(G.timer);
+  G.timer=setInterval(()=>{G.left=Math.max(0,G.left-.1);tbar();if(G.left<=0)answer(-1)},100);tbar();
+}
+function tbar(){$("#tbar").style.width=(G.left/15*100)+"%";$("#timer").classList.toggle("low",G.left<5)}
+function jokers(){
+  $("#j50").disabled=G.lock||G.used50||S.coins<30;$("#jtime").disabled=G.lock||S.coins<20;$("#jpass").disabled=G.lock||S.coins<40;
+  $("#coins").textContent=S.coins;
+}
+function answer(k){
+  if(G.lock)return;G.lock=true;clearInterval(G.timer);
+  const btns=[...document.querySelectorAll(".opt")],ok=k>=0&&G.opts[k]===G.ans;
+  btns.forEach((b,i)=>{b.disabled=true;if(G.opts[i]===G.ans)b.classList.add("ok");else if(i===k)b.classList.add("bad")});
+  const q=G.q;
+  if(G.mode==="who"){$("#qby").textContent=`— ${AM[q.a].name}`}
+  else $("#qtext").innerHTML="“"+esc(q.t).replace(/\{.+?\}/,`<span class="blank">${esc(q.w)}</span>`)+"”";
+  if(ok){
+    G.combo++;G.maxc=Math.max(G.maxc,G.combo);G.right++;
+    const pts=10*(G.combo>=5?3:G.combo>=3?2:1)+Math.ceil(G.left);G.score+=pts;
+    $("#quote").insertAdjacentHTML("beforeend",`<span class="fly">+${pts}</span>`);
+    if(!S.quotes[q.id])S.quotes[q.id]=1;
+    if(!S.cards[q.a]){S.cards[q.a]=1;G.fresh.push(q.a)}
+    S.qc++;if(S.qc>=15&&!S.qdone){S.qdone=true;S.coins+=50;toast("Günlük görev tamam: +50 mürekkep")}
+  }else{G.combo=0;G.miss++;lives();if(k<0)toast("Süre doldu")}
+  $("#score").textContent=`${G.score} puan`;save();jokers();
+  setTimeout(()=>{const f=$(".fly");if(f)f.remove();G.i++;next()},1500);
+}
+$("#j50").onclick=()=>{if(G.lock||G.used50||S.coins<30)return;S.coins-=30;G.used50=true;
+  const btns=[...document.querySelectorAll(".opt")];shuffle(btns.filter((b,i)=>G.opts[i]!==G.ans)).slice(0,2).forEach(b=>b.classList.add("gone"));save();jokers()};
+$("#jtime").onclick=()=>{if(G.lock||S.coins<20)return;S.coins-=20;G.left=Math.min(20,G.left+5);save();jokers();tbar()};
+$("#jpass").onclick=()=>{if(G.lock||S.coins<40)return;S.coins-=40;G.lock=true;clearInterval(G.timer);save();toast("Pas geçildi");G.i++;setTimeout(next,300)};
+
+function star(on){return`<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21l1.5-7L2 9.3l7-.8z" fill="${on?"#e9b23a":"var(--line)"}"/></svg>`}
+function end(){
+  clearInterval(G.timer);
+  const st=G.right>=9?3:G.right>=6?2:G.right>=3?1:0,coin=Math.floor(G.score/4)+st*5,before=rankOf(S.xp);
+  S.coins+=coin;S.xp+=G.score;const rec=G.score>S.best;if(rec)S.best=G.score;
+  const got=grant({done:true,maxc:G.maxc,score:G.score,right:G.right});save();
+  $("#stars").innerHTML=[0,1,2].map(k=>star(k<st)).join("");
+  $("#restitle").textContent=["Bir dahaki sefere!","İyi başlangıç","Güzel tur!","Muhteşem tur!"][st];
+  $("#ressub").textContent=`${G.right} doğru, en uzun kombo ${G.maxc}${rec?" · yeni rekor":""}`;
+  $("#rscore").textContent=G.score;$("#rcoin").textContent="+"+coin;$("#rxp").textContent="+"+G.score;
+  let h="";
+  if(G.fresh.length)h+=`<p style="font-weight:800;margin:6px 0 0">Rafına yeni yazarlar geldi</p><div class="newc">${G.fresh.map(a=>`<span class="chip">${esc(AM[a].name)}</span>`).join("")}</div>`;
+  if(got.length)h+=`<p style="font-weight:800;margin:10px 0 0">Başarım açıldı</p><div class="newc">${got.map(a=>`<span class="chip" style="background:var(--gold);color:#2a1606">${esc(a.n)} +${a.r}</span>`).join("")}</div>`;
+  const after=rankOf(S.xp);if(after>before)h+=`<p style="font-weight:900;color:var(--ox2);font-size:18px">Yeni rütbe: ${RANKS[after][1]}</p>`;
+  $("#rnew").innerHTML=h;top();show("res");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("on"));
+}
+
+function coll(){
+  const n=Object.keys(S.cards).length;
+  $("#colltxt").textContent=`${n} / ${A.length} kart açık. Bir yazarın sözünü ilk kez bildiğinde kartı açılır.`;
+  $("#grid").innerHTML=A.map(a=>{const on=S.cards[a.id],tot=Q.filter(q=>q.a===a.id),got=tot.filter(q=>S.quotes[q.id]).length,ini=a.name.split(" ").map(w=>w[0]).slice(0,2).join("");
+    return`<button class="ac ${on?"":"lock"}" data-a="${a.id}"><span class="seal" style="background:${a.col}">${on?esc(ini):"?"}</span><b>${on?esc(a.name):"Kilitli"}</b><small>${on?`${got}/${tot.length} söz`:a.era}</small></button>`}).join("");
+  document.querySelectorAll(".ac").forEach(b=>b.onclick=()=>{const a=AM[b.dataset.a];
+    if(!S.cards[a.id])return modal(`<h3>Kilitli kart</h3><p class="lockq">${esc(a.era)}. Bu yazarın bir sözünü doğru bildiğinde kart açılır.</p>`);
+    modal(`<span class="seal" style="background:${a.col}">${esc(a.name.split(" ").map(w=>w[0]).slice(0,2).join(""))}</span><h3>${esc(a.name)}</h3><p class="lockq">${esc(a.era)}</p>`+
+      Q.filter(q=>q.a===a.id).map(q=>S.quotes[q.id]?`<blockquote>“${esc(q.t.replace(/[{}]/g,""))}”</blockquote>`:`<blockquote class="lockq">Henüz açılmamış bir söz</blockquote>`).join(""))});
+}
+function achs(){
+  $("#achlist").innerHTML=ACH.map(a=>`<div class="ai ${S.ach[a.id]?"got":""}"><span class="md">${star(!!S.ach[a.id])}</span><div><b>${a.n}</b><small>${a.d}</small></div><span>${S.ach[a.id]?"Alındı":"+"+a.r}</span></div>`).join("");
+}
+
+$("#chest").onclick=()=>{
+  if(S.chest===today())return toast("Sandık yarın yeniden dolacak");
+  const amt=20+Math.floor(Math.random()*5)*10;S.chest=today();S.coins+=amt;save();home();
+  modal(`<h3>Günlük sandık açıldı</h3><p style="font-size:44px;font-weight:900;margin:10px 0;color:var(--ox2)">+${amt}</p><p class="lockq">mürekkep. Yarın yine gel, serini de koru.</p>`);
+};
+$("#go").onclick=start;$("#again").onclick=start;$("#home").onclick=()=>show("home");
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{if(G&&!G.lock&&$("#v-play").classList.contains("on")){clearInterval(G.timer);G.lock=true}show(b.dataset.v)});
+home();
+}
+</script>
+</body>
+</html>

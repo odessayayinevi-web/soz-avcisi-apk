@@ -1,0 +1,19 @@
+{
+  "name": "soz-avcisi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Söz Avcısı - yazarlar ve özlü sözler oyunu",
+  "scripts": {
+    "android": "npx cap add android && npx cap sync android",
+    "ios": "npx cap add ios && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/ios": "^7.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.0"
+  }
+}
